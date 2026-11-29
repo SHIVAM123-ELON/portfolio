@@ -1,17 +1,8 @@
-import { useEffect, useState } from 'react'
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 import { ArrowDownRight, Download, Globe2, Share2, Mail } from 'lucide-react'
 
-const roles = ['Frontend Developer', 'React.js Developer', 'UI Developer', 'Creative Web Developer']
-
 export default function Hero() {
-  const [roleIndex, setRoleIndex] = useState(0)
   const reduceMotion = useReducedMotion()
-
-  useEffect(() => {
-    const timer = setInterval(() => setRoleIndex((current) => (current + 1) % roles.length), 2200)
-    return () => clearInterval(timer)
-  }, [])
 
   return (
     <section id="home" className="hero-section section">
@@ -19,16 +10,11 @@ export default function Hero() {
         <motion.div className="hero-copy" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .7 }}>
           <div className="availability"><span /> Available for opportunities</div>
           <p className="eyebrow">HELLO, I'M SHIVAM MAURYA</p>
-          <h1>Crafting Digital<br /><span>Experiences</span><br />With Code.</h1>
-          <div className="role-line">
-            <AnimatePresence mode="wait">
-              <motion.span key={roles[roleIndex]} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: .25 }}>
-                {roles[roleIndex]}
-              </motion.span>
-            </AnimatePresence>
-            <i />
-          </div>
-          <p className="hero-description">I build modern, responsive, accessible, and interactive web experiences that combine clean code with beautiful design.</p>
+          <motion.h1 initial={{ opacity: 0, y: reduceMotion ? 0 : 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduceMotion ? .01 : .65, delay: .12 }}>
+            Where Technology Meets<br /><span>Practical Innovation.</span>
+          </motion.h1>
+          <div className="role-line"><span>Full Stack Web Developer</span><i /></div>
+          <p className="hero-description">I build modern, responsive and scalable web applications, combining clean code, thoughtful design and innovative technologies to solve real-world problems.</p>
           <div className="hero-actions">
             <button className="button primary" onClick={() => document.getElementById('projects')?.scrollIntoView({behavior:'smooth'})}>Explore My Work <ArrowDownRight size={18} /></button>
             <a className="button secondary" href="/Shivam-Maurya-Resume.html" download>Download Resume <Download size={18} /></a>

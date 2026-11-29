@@ -2,7 +2,7 @@ import { motion } from 'framer-motion'
 import { GraduationCap, Code2, Rocket, Target } from 'lucide-react'
 
 const items=[
-  {icon:GraduationCap,date:'Present',title:'B.Tech — Computer Science & Engineering',text:'Currently pursuing 6th Semester at SAITM.',active:true},
+  {icon:GraduationCap,date:'Present',title:'B.Tech — Computer Science & Engineering',text:'Currently pursuing 6th Semester at MDU University.',active:true},
   {icon:Code2,date:'Learning journey',title:'Frontend Development',text:'Building a strong foundation in HTML, CSS, JavaScript, and React.js.'},
   {icon:Rocket,date:'Project journey',title:'Interface & Product Projects',text:'Creating practical frontend projects focused on responsive and interactive experiences.'},
   {icon:Target,date:'Next chapter',title:'Frontend Engineering Goals',text:'Working toward becoming an excellent frontend engineer and building innovative digital products.'}
