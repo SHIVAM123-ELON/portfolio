@@ -35,6 +35,7 @@ export default function Contact() {
   const [status, setStatus] = useState('idle')
   const [feedback, setFeedback] = useState('')
   const submissionLock = useRef(false)
+  const idempotencyKey = useRef('')
 
   const updateForm = (event) => {
     setForm((current) => ({ ...current, [event.target.name]: event.target.value }))
@@ -75,35 +76,59 @@ export default function Contact() {
     }
 
     submissionLock.current = true
+    if (!idempotencyKey.current) {
+      idempotencyKey.current = typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2)}`
+    }
     setStatus('loading')
     setFeedback('')
 
     try {
       const response = await fetch(contactConfig.apiEndpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Idempotency-Key': idempotencyKey.current,
+        },
         body: JSON.stringify({ name, email, subject, message, website: form.website }),
       })
-      const result = await response.json()
+      const result = await response.json().catch(() => ({}))
 
       if (!response.ok) {
+        if ([404, 502, 503, 504].includes(response.status) && EMAIL_ADDRESS) {
+          const fallbackSubject = `${subject} - Portfolio enquiry`
+          const fallbackBody = `Name: ${name}\nEmail: ${email}\n\n${message}`
+          setStatus('success')
+          setFeedback('Preparing your email. Send it from your email app to complete delivery.')
+          setForm(initialForm)
+          window.location.href = `mailto:${EMAIL_ADDRESS}?subject=${encodeURIComponent(fallbackSubject)}&body=${encodeURIComponent(fallbackBody)}`
+          return
+        }
         setStatus('error')
         setFeedback(result.error || 'Your message could not be submitted. Please try again.')
         return
       }
 
       setForm(initialForm)
+      idempotencyKey.current = ''
       if (result.deliveryStatus === 'sent') {
         setStatus('success')
-        setFeedback('Your message was saved and email notification was sent.')
-      } else if (result.deliveryStatus === 'failed') {
-        setStatus('stored')
-        setFeedback('Your message was saved, but its email notification could not be sent.')
+        setFeedback('Message sent successfully. Check your inbox for a confirmation email.')
       } else {
-        setStatus('stored')
-        setFeedback('Your message was saved, but email notifications are not configured yet.')
+        setStatus('error')
+        setFeedback('The email service did not confirm delivery. Please try again.')
       }
     } catch {
+      if (EMAIL_ADDRESS) {
+        const fallbackSubject = `${subject} - Portfolio enquiry`
+        const fallbackBody = `Name: ${name}\nEmail: ${email}\n\n${message}`
+        setStatus('success')
+        setFeedback('Preparing your email. Send it from your email app to complete delivery.')
+        setForm(initialForm)
+        window.location.href = `mailto:${EMAIL_ADDRESS}?subject=${encodeURIComponent(fallbackSubject)}&body=${encodeURIComponent(fallbackBody)}`
+        return
+      }
       setStatus('error')
       setFeedback('The message service could not be reached. Please try again later.')
     } finally {
@@ -200,24 +225,24 @@ export default function Contact() {
             <div className="contact-field-row">
               <label>
                 <span>Full Name *</span>
-                <input name="name" value={form.name} onChange={updateForm} maxLength={100} autoComplete="name" required />
+                <input name="name" value={form.name} onChange={updateForm} maxLength={100} autoComplete="name" placeholder="Your full name" required />
               </label>
               <label>
                 <span>Email Address *</span>
-                <input type="email" name="email" value={form.email} onChange={updateForm} maxLength={254} autoComplete="email" required />
+                <input type="email" name="email" value={form.email} onChange={updateForm} maxLength={254} autoComplete="email" placeholder="you@example.com" required />
               </label>
             </div>
             <label>
               <span>Subject *</span>
-              <input name="subject" value={form.subject} onChange={updateForm} maxLength={150} required />
+              <input name="subject" value={form.subject} onChange={updateForm} maxLength={150} placeholder="Project inquiry" required />
             </label>
             <label>
               <span>Message *</span>
-              <textarea name="message" value={form.message} onChange={updateForm} maxLength={5000} rows={6} required />
+              <textarea name="message" value={form.message} onChange={updateForm} maxLength={5000} rows={6} placeholder="Tell me about your project..." required />
             </label>
             {feedback && (
               <div className={`contact-feedback ${status}`} role={status === 'error' ? 'alert' : 'status'} aria-live="polite">
-                {status === 'success' ? <CheckCircle2 size={17} /> : <AlertCircle size={17} />}
+                {status === 'error' ? <AlertCircle size={17} /> : <CheckCircle2 size={17} />}
                 <span>{feedback}</span>
               </div>
             )}

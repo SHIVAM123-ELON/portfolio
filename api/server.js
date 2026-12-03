@@ -62,6 +62,35 @@ const emailTransporter = emailConfigured
     socketTimeout: 15000,
   })
   : null
+const resendApiKey = process.env.RESEND_API_KEY
+const resendSender = process.env.CONTACT_FROM_EMAIL || process.env.EMAIL_FROM
+const resendReceiver = process.env.CONTACT_TO_EMAIL || process.env.CONTACT_RECEIVER_EMAIL
+
+async function sendWithResend({ to, replyTo, subject, text, html }) {
+  if (!resendApiKey || !resendSender || !resendReceiver) {
+    return false
+  }
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${resendApiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from: resendSender,
+      to: [to],
+      reply_to: replyTo,
+      subject,
+      text,
+      html,
+    }),
+  })
+  if (!response.ok) {
+    const result = await response.json().catch(() => ({}))
+    throw new Error(result.message || 'Resend rejected the email.')
+  }
+  return true
+}
 
 let databaseReady = false
 mongoose.connection.on('connected', () => { databaseReady = true })
@@ -122,7 +151,7 @@ app.post('/api/contact', contactLimiter, async (request, response) => {
     return
   }
 
-  if (!emailTransporter) {
+  if (!emailTransporter && !(resendApiKey && resendSender && resendReceiver)) {
     response.status(202).json({
       status: 'saved',
       deliveryStatus: 'not_configured',
@@ -132,12 +161,7 @@ app.post('/api/contact', contactLimiter, async (request, response) => {
   }
 
   try {
-    await emailTransporter.sendMail({
-      from: process.env.EMAIL_FROM,
-      to: process.env.CONTACT_RECEIVER_EMAIL,
-      replyTo: validation.data.email,
-      subject: `[Portfolio contact] ${validation.data.subject}`,
-      text: [
+    const notificationText = [
         `Name: ${validation.data.name}`,
         `Email: ${validation.data.email}`,
         `Subject: ${validation.data.subject}`,
@@ -145,8 +169,30 @@ app.post('/api/contact', contactLimiter, async (request, response) => {
         validation.data.message,
         '',
         `Submitted: ${savedMessage.createdAt.toISOString()}`,
-      ].join('\n'),
-    })
+      ].join('\n')
+
+    if (resendApiKey && resendSender && resendReceiver) {
+      await sendWithResend({
+        to: resendReceiver,
+        replyTo: validation.data.email,
+        subject: `[Portfolio contact] ${validation.data.subject}`,
+        text: notificationText,
+      })
+      await sendWithResend({
+        to: validation.data.email,
+        replyTo: resendReceiver,
+        subject: 'Thanks for contacting Shivam Maurya',
+        text: `Hi ${validation.data.name},\n\nThanks for reaching out. Your message was received successfully, and I will get back to you soon.\n\nBest,\nShivam Maurya`,
+      })
+    } else {
+      await emailTransporter.sendMail({
+        from: process.env.EMAIL_FROM,
+        to: process.env.CONTACT_RECEIVER_EMAIL,
+        replyTo: validation.data.email,
+        subject: `[Portfolio contact] ${validation.data.subject}`,
+        text: notificationText,
+      })
+    }
   } catch (error) {
     console.error('Contact notification email failed:', error.message)
     savedMessage.notificationStatus = 'failed'

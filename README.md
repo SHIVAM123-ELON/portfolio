@@ -35,3 +35,17 @@ npm run server
 The development server proxies `/api` requests to `http://127.0.0.1:3001`. The API stores messages in MongoDB before attempting email delivery. If SMTP is missing or delivery fails after storage, the API reports that state rather than showing a delivered message. In production, route `/api` to the Express service and set `CLIENT_URL` to the exact frontend origin.
 
 Run API validation tests with `npm run test:api`.
+
+## Vercel contact delivery
+
+Set these Vercel environment variables for production:
+
+- `RESEND_API_KEY`: API key from Resend.
+- `CONTACT_TO_EMAIL`: the real inbox that receives portfolio messages (`shivam9794089@gmail.com`).
+- `CONTACT_FROM_EMAIL`: the exact sender approved by Resend.
+- `EMAIL_FROM` and `CONTACT_RECEIVER_EMAIL`: legacy fallback names supported by the API.
+- `CLIENT_URL`: exact deployed origin, for example `https://your-domain.com`.
+
+Without a custom domain, use the exact address shown in the Resend onboarding/domain settings. Resend's sample onboarding sender is typically `onboarding@resend.dev`; it may only be permitted to send to the account owner's verified email address. Do not use a Gmail address as `CONTACT_FROM_EMAIL`.
+
+The frontend uses `/api/contact`; `api/contact.js` is a Vercel serverless function. Add the same public endpoint values to Vercel as environment variables. A Resend account must verify the sender domain. The API sends both a notification to you and a confirmation email to the visitor.
